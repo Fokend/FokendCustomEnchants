@@ -1,0 +1,9 @@
+name: fUCKenchantsFOKEND
+version: '${version}'
+main: me.fokend.fUCKenchantsFOKEND.FUCKenchantsFOKEND
+api-version: '1.21'
+commands:
+  ce:
+    description: Custom Enchants Command
+    usage: /ce
+    aliases: [customenchants]
