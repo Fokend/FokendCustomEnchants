@@ -26,6 +26,7 @@ import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
+import org.bukkit.block.Chest;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -33,6 +34,8 @@ import org.bukkit.command.PluginCommand;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Arrow;
+import org.bukkit.entity.Enemy;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Trident;
 import org.bukkit.event.EventHandler;
@@ -41,13 +44,20 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.enchantment.EnchantItemEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityShootBowEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.inventory.PrepareAnvilEvent;
 import org.bukkit.event.inventory.PrepareGrindstoneEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.inventory.AnvilInventory;
 import org.bukkit.inventory.GrindstoneInventory;
 import org.bukkit.inventory.Inventory;
@@ -55,9 +65,15 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.inventory.meta.EnchantmentStorageMeta;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.loot.LootContext;
+import org.bukkit.loot.LootTable;
+import org.bukkit.loot.LootTables;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectTypeCategory;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 
@@ -65,8 +81,18 @@ public final class FUCKenchantsFOKEND extends JavaPlugin implements Listener, Co
 
     private static FUCKenchantsFOKEND instance;
     private NamespacedKey tridentPullKey;
+    private NamespacedKey shadowDealArrowKey;
+    private NamespacedKey shadowDealCooldownKey;
+    private NamespacedKey ashActiveKey;
+    private NamespacedKey ashExpiresKey;
+    private NamespacedKey ashCooldownKey;
+    private NamespacedKey ashPendingKey;
     private final Map<UUID, BlockFace> lastHitFace = new HashMap<>();
+    private final Map<UUID, BukkitTask> ashTasks = new HashMap<>();
     private final Set<Block> breakingSet = new HashSet<>();
+
+    private static final long ASH_DURATION_MILLIS = 10_000L;
+    private static final long ASH_COOLDOWN_MILLIS = 10 * 60_000L;
 
     private static final Set<Material> UNBREAKABLE = Set.of(
             Material.BEDROCK,
@@ -91,6 +117,12 @@ public final class FUCKenchantsFOKEND extends JavaPlugin implements Listener, Co
     public void onEnable() {
         instance = this;
         tridentPullKey = new NamespacedKey(this, "trident_pull_lvl");
+        shadowDealArrowKey = new NamespacedKey(this, "shadow_deal_arrow");
+        shadowDealCooldownKey = new NamespacedKey(this, "shadow_deal_cooldown");
+        ashActiveKey = new NamespacedKey(this, "ash_active");
+        ashExpiresKey = new NamespacedKey(this, "ash_expires");
+        ashCooldownKey = new NamespacedKey(this, "ash_cooldown");
+        ashPendingKey = new NamespacedKey(this, "ash_pending");
 
         getServer().getPluginManager().registerEvents(this, this);
 
@@ -98,6 +130,14 @@ public final class FUCKenchantsFOKEND extends JavaPlugin implements Listener, Co
         if (cmd != null) {
             cmd.setExecutor(this);
             cmd.setTabCompleter(this);
+        }
+
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (!isAshActive(player)) continue;
+            long expires = player.getPersistentDataContainer()
+                    .getOrDefault(ashExpiresKey, PersistentDataType.LONG, 0L);
+            if (expires <= System.currentTimeMillis()) endAshByDeath(player);
+            else scheduleAshTask(player);
         }
 
         getLogger().info("fUCKenchantsFOKEND успешно запущен!");
@@ -110,14 +150,180 @@ public final class FUCKenchantsFOKEND extends JavaPlugin implements Listener, Co
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
         lastHitFace.remove(event.getPlayer().getUniqueId());
+        cancelAshTask(event.getPlayer().getUniqueId());
+    }
+
+    @EventHandler
+    public void onPlayerJoin(PlayerJoinEvent event) {
+        Player player = event.getPlayer();
+        PersistentDataContainer data = player.getPersistentDataContainer();
+        if (data.has(ashPendingKey, PersistentDataType.BYTE)) {
+            data.remove(ashPendingKey);
+            Bukkit.getScheduler().runTask(this, () -> beginAsh(player, System.currentTimeMillis() + ASH_DURATION_MILLIS));
+        } else if (isAshActive(player)) {
+            long expires = data.getOrDefault(ashExpiresKey, PersistentDataType.LONG, 0L);
+            if (expires <= System.currentTimeMillis()) {
+                endAshByDeath(player);
+            } else {
+                scheduleAshTask(player);
+            }
+        }
+    }
+
+    private boolean isAshActive(Player player) {
+        return player.getPersistentDataContainer().has(ashActiveKey, PersistentDataType.BYTE);
+    }
+
+    private void beginAsh(Player player, long expiresAt) {
+        PersistentDataContainer data = player.getPersistentDataContainer();
+        data.set(ashActiveKey, PersistentDataType.BYTE, (byte) 1);
+        data.set(ashExpiresKey, PersistentDataType.LONG, expiresAt);
+        if (player.getHealth() > 1.0D) player.setHealth(1.0D);
+        player.setVelocity(new Vector());
+        player.sendMessage(Component.text("Вы стали пеплом. У вас есть 10 секунд: пусть союзник кликнет по вам золотым яблоком.", NamedTextColor.GRAY));
+        player.playSound(player.getLocation(), Sound.BLOCK_FIRE_EXTINGUISH, 1.0F, .7F);
+        scheduleAshTask(player);
+    }
+
+    private void scheduleAshTask(Player player) {
+        UUID id = player.getUniqueId();
+        cancelAshTask(id);
+        ashTasks.put(id, Bukkit.getScheduler().runTaskTimer(this, () -> {
+            if (!player.isOnline()) {
+                cancelAshTask(id);
+                return;
+            }
+            if (!isAshActive(player)) {
+                cancelAshTask(id);
+                return;
+            }
+            long expiresAt = player.getPersistentDataContainer()
+                    .getOrDefault(ashExpiresKey, PersistentDataType.LONG, 0L);
+            if (System.currentTimeMillis() >= expiresAt) {
+                endAshByDeath(player);
+                return;
+            }
+            player.setVelocity(new Vector());
+            player.getWorld().spawnParticle(org.bukkit.Particle.ASH,
+                    player.getLocation().add(0, 1.0D, 0), 5, .22D, .35D, .22D, .01D);
+        }, 0L, 2L));
+    }
+
+    private void cancelAshTask(UUID id) {
+        BukkitTask task = ashTasks.remove(id);
+        if (task != null) task.cancel();
+    }
+
+    private void clearAsh(Player player) {
+        cancelAshTask(player.getUniqueId());
+        PersistentDataContainer data = player.getPersistentDataContainer();
+        data.remove(ashActiveKey);
+        data.remove(ashExpiresKey);
+        data.remove(ashPendingKey);
+    }
+
+    private void endAshByDeath(Player player) {
+        clearAsh(player);
+        player.setHealth(0.0D);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onAshLethalDamage(EntityDamageEvent event) {
+        if (!(event.getEntity() instanceof Player player) || isAshActive(player)) return;
+        ItemStack chestplate = player.getInventory().getChestplate();
+        if (CustomEnchant.ASH.getLevel(chestplate) <= 0) return;
+        long cooldownUntil = player.getPersistentDataContainer()
+                .getOrDefault(ashCooldownKey, PersistentDataType.LONG, 0L);
+        if (cooldownUntil > System.currentTimeMillis()) return;
+        if (event.getFinalDamage() < player.getHealth()) return;
+
+        event.setCancelled(true);
+        player.getPersistentDataContainer().set(ashCooldownKey, PersistentDataType.LONG,
+                System.currentTimeMillis() + ASH_COOLDOWN_MILLIS);
+        beginAsh(player, System.currentTimeMillis() + ASH_DURATION_MILLIS);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onAshDeathFallback(PlayerDeathEvent event) {
+        Player player = event.getEntity();
+        if (isAshActive(player) || CustomEnchant.ASH.getLevel(player.getInventory().getChestplate()) <= 0) return;
+        long now = System.currentTimeMillis();
+        long cooldownUntil = player.getPersistentDataContainer()
+                .getOrDefault(ashCooldownKey, PersistentDataType.LONG, 0L);
+        if (cooldownUntil > now) return;
+
+        player.getPersistentDataContainer().set(ashCooldownKey, PersistentDataType.LONG, now + ASH_COOLDOWN_MILLIS);
+        player.getPersistentDataContainer().set(ashPendingKey, PersistentDataType.BYTE, (byte) 1);
+        event.setKeepInventory(true);
+        event.setKeepLevel(true);
+        event.getDrops().clear();
+    }
+
+    @EventHandler
+    public void onAshRespawn(PlayerRespawnEvent event) {
+        Player player = event.getPlayer();
+        if (!player.getPersistentDataContainer().has(ashPendingKey, PersistentDataType.BYTE)) return;
+        player.getPersistentDataContainer().remove(ashPendingKey);
+        Bukkit.getScheduler().runTask(this, () -> beginAsh(player, System.currentTimeMillis() + ASH_DURATION_MILLIS));
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+    public void onAshDamageWhileFrozen(EntityDamageEvent event) {
+        if (event.getEntity() instanceof Player player && isAshActive(player)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+    public void onAshMove(PlayerMoveEvent event) {
+        if (isAshActive(event.getPlayer()) && event.getTo() != null
+                && (!event.getFrom().getWorld().equals(event.getTo().getWorld())
+                || event.getFrom().distanceSquared(event.getTo()) > 0.0001D)) {
+            event.setCancelled(true);
+            event.getPlayer().setVelocity(new Vector());
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onAshRevive(PlayerInteractEntityEvent event) {
+        if (isAshActive(event.getPlayer())) {
+            event.setCancelled(true);
+            return;
+        }
+        if (!(event.getRightClicked() instanceof Player target) || !isAshActive(target)) return;
+        ItemStack held = event.getHand() == org.bukkit.inventory.EquipmentSlot.HAND
+                ? event.getPlayer().getInventory().getItemInMainHand()
+                : event.getPlayer().getInventory().getItemInOffHand();
+        if (held.getType() != Material.GOLDEN_APPLE && held.getType() != Material.ENCHANTED_GOLDEN_APPLE) return;
+
+        event.setCancelled(true);
+        if (event.getPlayer().getGameMode() != GameMode.CREATIVE) {
+            if (held.getAmount() <= 1) {
+                if (event.getHand() == org.bukkit.inventory.EquipmentSlot.HAND) {
+                    event.getPlayer().getInventory().setItemInMainHand(null);
+                } else {
+                    event.getPlayer().getInventory().setItemInOffHand(null);
+                }
+            } else {
+                held.setAmount(held.getAmount() - 1);
+            }
+        }
+        clearAsh(target);
+        AttributeInstance maxHealth = target.getAttribute(Attribute.MAX_HEALTH);
+        double health = maxHealth == null ? 10.0D : Math.max(1.0D, maxHealth.getValue() / 2.0D);
+        target.setHealth(Math.min(health, maxHealth == null ? 20.0D : maxHealth.getValue()));
+        target.getWorld().spawnParticle(org.bukkit.Particle.TOTEM_OF_UNDYING, target.getLocation().add(0, 1, 0), 30, .4, .6, .4);
+        target.playSound(target.getLocation(), Sound.ITEM_TOTEM_USE, 1.0F, 1.0F);
+        target.sendMessage(Component.text("Вас возродили золотым яблоком!", NamedTextColor.GOLD));
+        event.getPlayer().sendMessage(Component.text("Вы вернули игрока к жизни.", NamedTextColor.GREEN));
     }
 
     @Override
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
         if (args.length == 0 || args[0].equalsIgnoreCase("help")) {
             sender.sendMessage(Component.text("--- Кастомные зачарования /ce ---", NamedTextColor.GOLD));
-            sender.sendMessage(Component.text("/ce enchant <drill|pull|jackal> [уровень] - зачаровать в руке", NamedTextColor.YELLOW));
-            sender.sendMessage(Component.text("/ce book <drill|pull|jackal> [уровень] - выдать книгу", NamedTextColor.YELLOW));
+            sender.sendMessage(Component.text("/ce enchant <drill|pull|jackal|ash|gravedigger|shadow_deal> [уровень] - зачаровать в руке", NamedTextColor.YELLOW));
+            sender.sendMessage(Component.text("/ce book <drill|pull|jackal|ash|gravedigger|shadow_deal> [уровень] - выдать книгу", NamedTextColor.YELLOW));
             sender.sendMessage(Component.text("/ce list - список чар", NamedTextColor.YELLOW));
             return true;
         }
@@ -143,7 +349,7 @@ public final class FUCKenchantsFOKEND extends JavaPlugin implements Listener, Co
                 return true;
             }
             if (args.length < 2) {
-                player.sendMessage(Component.text("Использование: /ce enchant <drill|pull|jackal> [уровень]", NamedTextColor.RED));
+                player.sendMessage(Component.text("Использование: /ce enchant <drill|pull|jackal|ash|gravedigger|shadow_deal> [уровень]", NamedTextColor.RED));
                 return true;
             }
 
@@ -183,7 +389,7 @@ public final class FUCKenchantsFOKEND extends JavaPlugin implements Listener, Co
                 return true;
             }
             if (args.length < 2) {
-                player.sendMessage(Component.text("Использование: /ce book <drill|pull|jackal> [уровень]", NamedTextColor.RED));
+                player.sendMessage(Component.text("Использование: /ce book <drill|pull|jackal|ash|gravedigger|shadow_deal> [уровень]", NamedTextColor.RED));
                 return true;
             }
 
@@ -269,7 +475,10 @@ public final class FUCKenchantsFOKEND extends JavaPlugin implements Listener, Co
     public enum CustomEnchant {
         DRILL("Бур", 1),
         PULL("Притяжение", 2),
-        JACKAL("Шакал", 5);
+        JACKAL("Шакал", 5),
+        ASH("Пепел", 1),
+        GRAVEDIGGER("Могильщик", 2),
+        SHADOW_DEAL("Теневая Сделка", 1);
 
         private final String displayName;
         private final int maxLevel;
@@ -366,9 +575,124 @@ public final class FUCKenchantsFOKEND extends JavaPlugin implements Listener, Co
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onPlayerInteract(PlayerInteractEvent event) {
+        if (isAshActive(event.getPlayer())) {
+            event.setCancelled(true);
+            return;
+        }
         if (event.getAction() == Action.LEFT_CLICK_BLOCK && event.getBlockFace() != null) {
             lastHitFace.put(event.getPlayer().getUniqueId(), event.getBlockFace());
         }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onGravedigger(BlockBreakEvent event) {
+        Player player = event.getPlayer();
+        if (player.getGameMode() == GameMode.CREATIVE || isAshActive(player)) return;
+        ItemStack tool = player.getInventory().getItemInMainHand();
+        int level = CustomEnchant.GRAVEDIGGER.getLevel(tool);
+        Block block = event.getBlock();
+        if (level <= 0 || block.getY() >= 40 || !tool.getType().name().endsWith("_SHOVEL")) return;
+        Material type = block.getType();
+        if (!isGravediggerBlock(type)) return;
+
+        double chance = level >= 2 ? 0.20D : 0.10D;
+        if (ThreadLocalRandom.current().nextDouble() >= chance) return;
+        Location location = block.getLocation();
+        Bukkit.getScheduler().runTaskLater(this, () -> createGravediggerChest(location, level, player), 1L);
+    }
+
+    private boolean isGravediggerBlock(Material material) {
+        return switch (material) {
+            case DIRT, GRASS_BLOCK, COARSE_DIRT, ROOTED_DIRT, PODZOL, MYCELIUM, MUD,
+                    SAND, RED_SAND, GRAVEL -> true;
+            default -> false;
+        };
+    }
+
+    private void createGravediggerChest(Location location, int level, Player player) {
+        if (!location.getWorld().isChunkLoaded(location.getBlockX() >> 4, location.getBlockZ() >> 4)
+                || !location.getBlock().getType().isAir()) return;
+        Block block = location.getBlock();
+        block.setType(Material.CHEST, false);
+        if (!(block.getState() instanceof Chest chest)) return;
+
+        LootTable table = LootTables.DESERT_PYRAMID.getLootTable();
+        var loot = table.populateLoot(ThreadLocalRandom.current(), new LootContext.Builder(location).build());
+        Map<Integer, ItemStack> leftover = chest.getBlockInventory().addItem(loot.toArray(ItemStack[]::new));
+        for (ItemStack item : leftover.values()) {
+            location.getWorld().dropItemNaturally(location, item);
+        }
+        if (level >= 2) {
+            Material[] bonusLoot = {Material.DIAMOND, Material.EMERALD, Material.GOLDEN_APPLE,
+                    Material.GOLD_INGOT, Material.IRON_INGOT, Material.ENCHANTED_BOOK};
+            Material bonus = bonusLoot[ThreadLocalRandom.current().nextInt(bonusLoot.length)];
+            Map<Integer, ItemStack> extra = chest.getBlockInventory().addItem(new ItemStack(bonus));
+            for (ItemStack item : extra.values()) location.getWorld().dropItemNaturally(location, item);
+        }
+        chest.update(true, false);
+        location.getWorld().spawnParticle(org.bukkit.Particle.HAPPY_VILLAGER,
+                location.clone().add(.5D, .7D, .5D), 8, .25D, .2D, .25D, .01D);
+        location.getWorld().playSound(location, Sound.BLOCK_CHEST_LOCKED, .8F, 1.2F);
+        player.sendMessage(Component.text("Могильщик нашёл сундук с добычей!", NamedTextColor.GOLD));
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onShadowDealBow(EntityShootBowEvent event) {
+        if (!(event.getEntity() instanceof Player player) || !(event.getProjectile() instanceof Arrow arrow)) return;
+        if (CustomEnchant.SHADOW_DEAL.getLevel(event.getBow()) <= 0) return;
+        arrow.getPersistentDataContainer().set(shadowDealArrowKey, PersistentDataType.BYTE, (byte) 1);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+    public void onShadowDealSelfDamage(EntityDamageByEntityEvent event) {
+        if (!(event.getDamager() instanceof Arrow arrow)
+                || !arrow.getPersistentDataContainer().has(shadowDealArrowKey, PersistentDataType.BYTE)
+                || !(arrow.getShooter() instanceof Player shooter)
+                || !event.getEntity().equals(shooter)) return;
+        event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+    public void onShadowDealHit(ProjectileHitEvent event) {
+        if (!(event.getEntity() instanceof Arrow arrow)
+                || !arrow.getPersistentDataContainer().has(shadowDealArrowKey, PersistentDataType.BYTE)
+                || !(arrow.getShooter() instanceof Player shooter)
+                || !shooter.equals(event.getHitEntity())) return;
+
+        long now = System.currentTimeMillis();
+        long readyAt = shooter.getPersistentDataContainer()
+                .getOrDefault(shadowDealCooldownKey, PersistentDataType.LONG, 0L);
+        if (readyAt > now) {
+            shooter.sendMessage(Component.text("Теневая Сделка перезаряжается: "
+                    + Math.max(1, (readyAt - now + 999L) / 1000L) + " сек.", NamedTextColor.RED));
+            arrow.remove();
+            return;
+        }
+        shooter.getPersistentDataContainer().set(shadowDealCooldownKey, PersistentDataType.LONG, now + 40_000L);
+
+        int stolen = 0;
+        for (org.bukkit.entity.Entity nearby : shooter.getNearbyEntities(10.0D, 10.0D, 10.0D)) {
+            if (!(nearby instanceof LivingEntity enemy) || !isShadowDealEnemy(shooter, enemy)
+                    || enemy.getLocation().distanceSquared(shooter.getLocation()) > 100.0D) continue;
+            List<PotionEffect> beneficial = enemy.getActivePotionEffects().stream()
+                    .filter(effect -> effect.getType().getCategory() == PotionEffectTypeCategory.BENEFICIAL)
+                    .toList();
+            if (beneficial.isEmpty()) continue;
+
+            PotionEffect effect = beneficial.get(ThreadLocalRandom.current().nextInt(beneficial.size()));
+            enemy.removePotionEffect(effect.getType());
+            shooter.addPotionEffect(new PotionEffect(effect.getType(), effect.getDuration(), effect.getAmplifier(),
+                    effect.isAmbient(), effect.hasParticles(), effect.hasIcon()), true);
+            stolen++;
+        }
+        shooter.sendMessage(Component.text(stolen == 0
+                ? "Теневая Сделка не нашла положительных эффектов поблизости."
+                : "Теневая Сделка украла эффектов: " + stolen, NamedTextColor.DARK_PURPLE));
+        arrow.remove();
+    }
+
+    private boolean isShadowDealEnemy(Player shooter, LivingEntity entity) {
+        return entity instanceof Enemy || (entity instanceof Player other && !other.equals(shooter));
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -377,6 +701,10 @@ public final class FUCKenchantsFOKEND extends JavaPlugin implements Listener, Co
         if (breakingSet.contains(origin)) return;
 
         Player player = event.getPlayer();
+        if (isAshActive(player)) {
+            event.setCancelled(true);
+            return;
+        }
         if (player.getGameMode() == GameMode.CREATIVE || player.getGameMode() == GameMode.SPECTATOR) return;
 
         ItemStack tool = player.getInventory().getItemInMainHand();
@@ -449,6 +777,10 @@ public final class FUCKenchantsFOKEND extends JavaPlugin implements Listener, Co
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onEntityDamage(EntityDamageByEntityEvent event) {
+        if (event.getDamager() instanceof Player attacker && isAshActive(attacker)) {
+            event.setCancelled(true);
+            return;
+        }
         if (event.getDamager() instanceof Player attacker && event.getEntity() instanceof LivingEntity victim) {
             ItemStack weapon = attacker.getInventory().getItemInMainHand();
             int pullLvl = CustomEnchant.PULL.getLevel(weapon);
@@ -588,6 +920,22 @@ public final class FUCKenchantsFOKEND extends JavaPlugin implements Listener, Co
                     chosenLevel = 1;
                 }
             }
+        }
+
+        if (chosenEnchant == null && (isAshApplicable(item.getType()) || isBook)
+                && rnd.nextDouble() < (cost / 150.0D)) {
+            chosenEnchant = CustomEnchant.ASH;
+        }
+
+        if (chosenEnchant == null && (isGravediggerApplicable(item.getType()) || isBook)
+                && rnd.nextDouble() < (cost / 100.0D)) {
+            chosenEnchant = CustomEnchant.GRAVEDIGGER;
+            chosenLevel = cost >= 25 && rnd.nextDouble() < 0.4D ? 2 : 1;
+        }
+
+        if (chosenEnchant == null && (isShadowDealApplicable(item.getType()) || isBook)
+                && rnd.nextDouble() < (cost / 140.0D)) {
+            chosenEnchant = CustomEnchant.SHADOW_DEAL;
         }
 
         if (chosenEnchant == null) return;
@@ -772,11 +1120,26 @@ public final class FUCKenchantsFOKEND extends JavaPlugin implements Listener, Co
         return name.endsWith("_HELMET") || name.endsWith("_CHESTPLATE") || name.endsWith("_LEGGINGS") || name.endsWith("_BOOTS");
     }
 
+    private static boolean isAshApplicable(Material m) {
+        return m.name().endsWith("_CHESTPLATE");
+    }
+
+    private static boolean isGravediggerApplicable(Material m) {
+        return m.name().endsWith("_SHOVEL");
+    }
+
+    private static boolean isShadowDealApplicable(Material m) {
+        return m.name().endsWith("_BOW");
+    }
+
     private boolean isEnchantApplicable(CustomEnchant enchant, Material m) {
         return switch (enchant) {
             case DRILL -> isDrillApplicable(m);
             case PULL -> isPullApplicable(m);
             case JACKAL -> isJackalApplicable(m);
+            case ASH -> isAshApplicable(m);
+            case GRAVEDIGGER -> isGravediggerApplicable(m);
+            case SHADOW_DEAL -> isShadowDealApplicable(m);
         };
     }
 }
