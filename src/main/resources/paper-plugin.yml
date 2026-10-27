@@ -1,0 +1,9 @@
+name: fUCKenchantsFOKEND
+version: '${version}'
+main: me.fokend.fUCKenchantsFOKEND.FUCKenchantsFOKEND
+bootstrapper: me.fokend.fUCKenchantsFOKEND.FokendEnchantsBootstrap
+api-version: '1.21'
+permissions:
+  customenchants.admin:
+    description: Доступ к выдаче кастомных чар
+    default: op
