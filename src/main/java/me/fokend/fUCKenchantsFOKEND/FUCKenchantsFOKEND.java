@@ -120,13 +120,13 @@ public final class FUCKenchantsFOKEND extends JavaPlugin implements Listener, Co
     private final Set<String> pendingGravediggerChests = new HashSet<>();
 
     // Adaptation custom enchant fields
-    private static final class AdaptationTracker {
-        EntityDamageEvent.DamageCause lastCause;
-        int consecutiveCount;
+    private static final class AdaptationCauseTracker {
+        int hits;
         long lastHitMillis;
     }
-    private final Map<UUID, AdaptationTracker> adaptationTrackers = new HashMap<>();
+    private final Map<UUID, Map<EntityDamageEvent.DamageCause, AdaptationCauseTracker>> adaptationHitTrackers = new HashMap<>();
     private final Map<UUID, Map<EntityDamageEvent.DamageCause, Long>> adaptationImmunities = new HashMap<>();
+    private final Map<UUID, Long> adaptationCooldowns = new HashMap<>();
 
     // Resilience custom enchant fields
     private static final class DelayedDamageInstance {
@@ -220,8 +220,9 @@ public final class FUCKenchantsFOKEND extends JavaPlugin implements Listener, Co
         resilienceTasks.clear();
         playerDelayedDamages.clear();
         applyingDelayedDamage.clear();
-        adaptationTrackers.clear();
+        adaptationHitTrackers.clear();
         adaptationImmunities.clear();
+        adaptationCooldowns.clear();
         lastHitFace.clear();
         recentReviveClickTick.clear();
         executingAshDeath.clear();
@@ -241,8 +242,9 @@ public final class FUCKenchantsFOKEND extends JavaPlugin implements Listener, Co
         lastHitFace.remove(id);
         recentReviveClickTick.remove(id);
         cancelAshTask(id);
-        adaptationTrackers.remove(id);
+        adaptationHitTrackers.remove(id);
         adaptationImmunities.remove(id);
+        adaptationCooldowns.remove(id);
         clearResilienceDamageDirect(id);
     }
 
@@ -467,8 +469,9 @@ public final class FUCKenchantsFOKEND extends JavaPlugin implements Listener, Co
     public void onAshDeathFallback(PlayerDeathEvent event) {
         Player player = event.getEntity();
         UUID id = player.getUniqueId();
-        adaptationTrackers.remove(id);
+        adaptationHitTrackers.remove(id);
         adaptationImmunities.remove(id);
+        adaptationCooldowns.remove(id);
         clearResilienceDamageDirect(id);
         if (executingAshDeath.contains(id)) {
             clearAsh(player);
@@ -497,8 +500,9 @@ public final class FUCKenchantsFOKEND extends JavaPlugin implements Listener, Co
     public void onAshRespawn(PlayerRespawnEvent event) {
         Player player = event.getPlayer();
         UUID id = player.getUniqueId();
-        adaptationTrackers.remove(id);
+        adaptationHitTrackers.remove(id);
         adaptationImmunities.remove(id);
+        adaptationCooldowns.remove(id);
         clearResilienceDamageDirect(id);
         if (!player.getPersistentDataContainer().has(ashPendingKey, PersistentDataType.BYTE)) return;
         player.getPersistentDataContainer().remove(ashPendingKey);
@@ -1439,31 +1443,50 @@ public final class FUCKenchantsFOKEND extends JavaPlugin implements Listener, Co
             }
         }
 
-        // 2. ADAPTATION: Track consecutive hits with the same damage cause
+        // 2. ADAPTATION: Check cooldown & track hits per damage cause
         if (adaptLvl > 0 && event.getDamage() > 0.0D) {
-            AdaptationTracker tracker = adaptationTrackers.computeIfAbsent(id, k -> new AdaptationTracker());
-            if (tracker.lastCause == cause && (now - tracker.lastHitMillis <= 15_000L)) {
-                tracker.consecutiveCount++;
-            } else {
-                tracker.lastCause = cause;
-                tracker.consecutiveCount = 1;
+            Long cdUntil = adaptationCooldowns.get(id);
+            if (cdUntil != null) {
+                if (now < cdUntil) {
+                    long remCd = (cdUntil - now + 999L) / 1000L;
+                    defender.sendActionBar(Component.text("⏳ Адаптация на перезарядке: " + remCd + " сек.", NamedTextColor.RED));
+                } else {
+                    adaptationCooldowns.remove(id);
+                }
             }
-            tracker.lastHitMillis = now;
 
-            int neededHits = (adaptLvl >= 2) ? 2 : 3;
-            long immunityDuration = (adaptLvl >= 2) ? 30_000L : 15_000L;
+            if (!adaptationCooldowns.containsKey(id)) {
+                Map<EntityDamageEvent.DamageCause, AdaptationCauseTracker> playerTrackers =
+                        adaptationHitTrackers.computeIfAbsent(id, k -> new HashMap<>());
+                AdaptationCauseTracker tracker = playerTrackers.computeIfAbsent(cause, k -> new AdaptationCauseTracker());
 
-            if (tracker.consecutiveCount >= neededHits) {
-                tracker.consecutiveCount = 0;
-                tracker.lastCause = null;
+                if (now - tracker.lastHitMillis > 20_000L) {
+                    tracker.hits = 1;
+                } else {
+                    tracker.hits++;
+                }
+                tracker.lastHitMillis = now;
 
-                adaptationImmunities.computeIfAbsent(id, k -> new HashMap<>()).put(cause, now + immunityDuration);
-                int sec = (int) (immunityDuration / 1000L);
-                defender.sendMessage(Component.text("✦ Адаптация: Получен иммунитет к типу урона ["
-                        + formatCause(cause) + "] на " + sec + " сек.!", NamedTextColor.GOLD));
-                defender.playSound(defender.getLocation(), Sound.ITEM_ARMOR_EQUIP_NETHERITE, 1.0F, 1.2F);
-                defender.playSound(defender.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 0.8F, 1.6F);
-                defender.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, defender.getLocation().add(0, 1, 0), 20, 0.3, 0.5, 0.3, 0.1);
+                int neededHits = (adaptLvl >= 2) ? 8 : 12;
+                long immunityDuration = (adaptLvl >= 2) ? 30_000L : 15_000L;
+
+                if (tracker.hits >= neededHits) {
+                    tracker.hits = 0;
+                    playerTrackers.clear();
+
+                    adaptationImmunities.computeIfAbsent(id, k -> new HashMap<>()).put(cause, now + immunityDuration);
+                    adaptationCooldowns.put(id, now + immunityDuration + 30_000L);
+
+                    int sec = (int) (immunityDuration / 1000L);
+                    defender.sendMessage(Component.text("✦ Адаптация: Получен иммунитет к типу урона ["
+                            + formatCause(cause) + "] на " + sec + " сек.! (Перезарядка: 30 сек.)", NamedTextColor.GOLD));
+                    defender.playSound(defender.getLocation(), Sound.ITEM_ARMOR_EQUIP_NETHERITE, 1.0F, 1.2F);
+                    defender.playSound(defender.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 0.8F, 1.6F);
+                    defender.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, defender.getLocation().add(0, 1, 0), 20, 0.3, 0.5, 0.3, 0.1);
+                } else {
+                    defender.sendActionBar(Component.text("✦ Адаптация [" + formatCause(cause) + "]: "
+                            + tracker.hits + "/" + neededHits + " ударов", NamedTextColor.YELLOW));
+                }
             }
         }
 

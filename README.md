@@ -8,7 +8,7 @@ Paper plugin with eight custom enchants:
 - **Ash** — once every 10 minutes, lethal damage leaves the wearer frozen in ash for 10 seconds. Another player can revive them by right-clicking with a golden apple or enchanted golden apple.
 - **Gravedigger** — single-level shovel enchant with a 0.5% chance to uncover a chest below Y=40 containing Desert Pyramid loot plus extra valuable items. Opening the chest has a 45% chance to succeed and a 55% chance to explode. Conflicts with **Drill**.
 - **Shadow Deal** — shoot yourself with the enchanted bow to avoid arrow damage and steal one random beneficial potion effect from each enemy within 10 blocks. Cooldown: 40 seconds.
-- **Adaptation (Адаптация)** — chestplate enchant (max lvl 2). Lvl 1: 3 consecutive hits of the same damage cause grant 15s immunity to it. Lvl 2: 2 consecutive hits grant 30s immunity.
+- **Adaptation (Адаптация)** — chestplate enchant (max lvl 2). Lvl 1: requires 12 hits of a damage cause to gain 15s immunity to it. Lvl 2: requires 8 hits to gain 30s immunity. After immunity is granted, 30s cooldown before hits can be accumulated again.
 - **Resilience (Стойкость)** — chestplate enchant (max lvl 2). Delays incoming damage (Lvl 1: 20%, Lvl 2: 35%), dealing it gradually over 3 seconds. Eating a golden apple resets the delayed damage.
 
 ## Requirements
