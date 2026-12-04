@@ -1,30 +1,63 @@
-# Fokend Custom Enchants
+# FokendCustomEnchants
 
-Paper plugin with eight custom enchants:
+Плагин новых зачарований для сервера Svekla SMP. Зачарования регистрируются как настоящие, через реестр Paper: они появляются на столе зачарований, в книгах и работают с наковальней как ванильные.
 
-- **Drill** — breaks a 3×3 area with the server's regular protection, drops, experience, and durability handling. Conflicts with **Gravedigger**.
-- **Pull** — pulls hit targets toward the player.
-- **Jackal** — a full set reduces heavy damage and wears down the armor.
-- **Ash** — once every 10 minutes, lethal damage leaves the wearer frozen in ash for 10 seconds. Another player can revive them by right-clicking with a golden apple or enchanted golden apple.
-- **Gravedigger** — single-level shovel enchant with a 0.5% chance to uncover a chest below Y=40 containing Desert Pyramid loot plus extra valuable items. Opening the chest has a 45% chance to succeed and a 55% chance to explode. Conflicts with **Drill**.
-- **Shadow Deal** — shoot yourself with the enchanted bow to avoid arrow damage and steal one random beneficial potion effect from each enemy within 10 blocks. Cooldown: 40 seconds.
-- **Adaptation (Адаптация)** — chestplate enchant (max lvl 2). Lvl 1: requires 12 hits of a damage cause to gain 15s immunity to it. Lvl 2: requires 8 hits to gain 30s immunity. After immunity is granted, 30s cooldown before hits can be accumulated again.
-- **Resilience (Стойкость)** — chestplate enchant (max lvl 2). Delays incoming damage (Lvl 1: 20%, Lvl 2: 35%), dealing it gradually over 3 seconds. Eating a golden apple resets the delayed damage.
+- Paper 1.21.11, Java 21
+- Версия: 1.2.0
 
-## Requirements
+## Зачарования
 
-- Minecraft/Paper 1.21.11
-- Java 21
+### Оружие и инструменты
 
-## Install
+| Зачарование | Куда | Уровни | Что делает |
+|---|---|---|---|
+| Бур | кирка, лопата | 1 | Ломает область 3 на 3. Защита регионов, дроп, опыт и прочность работают как при обычной добыче. Несовместим с Могильщиком. |
+| Притяжение | меч, топор, трезубец | 2 | Притягивает задетую цель к игроку. |
+| Дуэлянт | оружие | 2 | Если рядом только один противник (в радиусе 10 блоков), скорость атаки растёт на 5% или 10%. |
+| Могильщик | лопата | 1 | С шансом 0,5% ниже Y=40 откапывает сундук с лутом пустынного храма и ценными предметами. Сундук открывается с шансом 45%, иначе взрывается. Несовместим с Буром. |
+| Теневая сделка | лук | 1 | Выстрел в себя не наносит урона, зато крадёт по одному полезному эффекту у каждого врага в радиусе 10 блоков. Перезарядка 40 секунд. |
 
-Copy the latest JAR from `releases/` into the server's `plugins` folder and restart the server.
+### Броня
 
-## Commands
+| Зачарование | Куда | Уровни | Что делает |
+|---|---|---|---|
+| Шакал | любая броня | 5 | Полный комплект снижает сильный урон, но броня изнашивается быстрее. |
+| Пепел | нагрудник | 1 | Раз в 10 минут смертельный урон не убивает, а превращает игрока в пепел на 10 секунд. Другой игрок может его поднять, кликнув золотым или зачарованным золотым яблоком. |
+| Адаптация | нагрудник | 2 | После 12 ударов одного типа (на втором уровне 8) даёт к нему иммунитет на 15 секунд (на втором уровне 30). Потом 30 секунд перезарядки. |
+| Стойкость | нагрудник | 2 | Растягивает 20% входящего урона (на втором уровне 35%) на 3 секунды. Золотое яблоко сбрасывает отложенный урон. |
+| Устойчивость | поножи | 2 | Снижает отбрасывание вдвое, а на втором уровне убирает его совсем. На первом уровне на шифте отбрасывания тоже нет. |
+| Гравитационный прыжок | ботинки | 1 | Прыжок или шифт в воздухе делает рывок вперёд. 5 секунд после рывка нет урона от падения. Перезарядка 10 секунд. |
+| Сканер эффектов | шлем | 1 | Показывает над существами в радиусе 10 блоков их активные эффекты. Видит только владелец шлема. |
 
-- `/ce help` — command help
-- `/ce list` — list enchants
-- `/ce enchant <drill|pull|jackal|ash|gravedigger|shadow_deal|adaptation|resilience> [level]` — apply an enchant to the held item
-- `/ce book <drill|pull|jackal|ash|gravedigger|shadow_deal|adaptation|resilience> [level]` — give an enchanted book
+Адаптация, Могильщик и Гравитационный прыжок не выпадают на столе зачарований, у жителей и в сундуках. Их можно получить только командой.
 
-`/ce enchant` and `/ce book` require `customenchants.admin` or operator status.
+Зачарование «Охотник за головами» зарегистрировано, но эффекта у него пока нет.
+
+## Команды
+
+| Команда | Что делает |
+|---|---|
+| `/ce help` | Справка |
+| `/ce list` | Список зачарований и их максимальные уровни |
+| `/ce enchant <зачарование> [уровень]` | Наложить зачарование на предмет в руке |
+| `/ce book <зачарование> [уровень]` | Выдать книгу с зачарованием |
+
+`enchant` и `book` доступны операторам и игрокам с правом `customenchants.admin`. Псевдоним команды: `/customenchants`.
+
+ID зачарований: `drill`, `pull`, `jackal`, `ash`, `gravedigger`, `shadow_deal`, `adaptation`, `resilience`, `duelist`, `bracing`, `gravity_leap`, `effect_scanner`.
+
+## Установка
+
+Скачайте последний jar из папки [`releases`](releases), положите его в папку `plugins` сервера Paper 1.21.11 и перезапустите сервер.
+
+## Сборка
+
+```
+./gradlew build
+```
+
+На Windows: `gradlew.bat build`. Готовый jar появится в `build/libs/`.
+
+## Автор
+
+Fokend
