@@ -153,6 +153,7 @@ public final class FUCKenchantsFOKEND extends JavaPlugin implements Listener, Co
    private final Set<UUID> activeBracing = new HashSet();
    private final Map<UUID, Long> duelistCombatUntil = new HashMap();
    private final Map<UUID, Long> gravityLeapCooldowns = new HashMap();
+   private long customTickCounter;
    private final Map<UUID, Long> gravityLeapFallImmunity = new HashMap();
    private final Map<UUID, Map<UUID, TextDisplay>> scannerDisplays = new HashMap();
    private BukkitTask customEnchantsTickTask;
@@ -272,6 +273,11 @@ public final class FUCKenchantsFOKEND extends JavaPlugin implements Listener, Co
       this.adaptationCooldowns.remove(id);
       this.clearResilienceDamageDirect(id);
       this.gravityLeapFallImmunity.remove(id);
+      this.clearScannerDisplaysForPlayer(id);
+      this.clearPlayerTemporaryBuffs(event.getPlayer());
+      this.duelistCombatUntil.remove(id);
+      // gravityLeapCooldowns is intentionally kept (rejoining must not reset the cooldown);
+      // expired entries are purged periodically in onCustomEnchantsTick.
    }
 
    @EventHandler
@@ -569,6 +575,8 @@ public final class FUCKenchantsFOKEND extends JavaPlugin implements Listener, Co
             if (cooldownUntil <= now) {
                player.getPersistentDataContainer().set(this.ashCooldownKey, PersistentDataType.LONG, now + 600000L);
                event.setCancelled(true);
+               // A cancelled death keeps the player at 0 HP unless a revive health is set.
+               event.setReviveHealth(1.0D);
                Bukkit.getScheduler().runTask(this, () -> this.beginAsh(player, System.currentTimeMillis() + 10000L));
             }
          }
@@ -1139,6 +1147,22 @@ public final class FUCKenchantsFOKEND extends JavaPlugin implements Listener, Co
       }
    }
 
+   private List<Block> pendingGravediggerBlocks(InventoryHolder holder) {
+      List<Block> out = new java.util.ArrayList<>(2);
+      if (holder instanceof Chest chest) {
+         if (this.isPendingGravediggerChest(chest.getBlock())) {
+            out.add(chest.getBlock());
+         }
+      } else if (holder instanceof org.bukkit.block.DoubleChest dc) {
+         for (InventoryHolder side : new InventoryHolder[]{dc.getLeftSide(false), dc.getRightSide(false)}) {
+            if (side instanceof Chest chest && this.isPendingGravediggerChest(chest.getBlock())) {
+               out.add(chest.getBlock());
+            }
+         }
+      }
+      return out;
+   }
+
    private void clearPendingGravediggerFlag(Block block) {
       this.pendingGravediggerChests.remove(this.blockKey(block));
       BlockState var3 = block.getState();
@@ -1180,18 +1204,17 @@ public final class FUCKenchantsFOKEND extends JavaPlugin implements Listener, Co
    public void onGravediggerChestOpen(InventoryOpenEvent event) {
       HumanEntity var3 = event.getPlayer();
       if (var3 instanceof Player player) {
-         InventoryHolder var4 = event.getInventory().getHolder();
-         if (var4 instanceof Chest chest) {
-            Block var6 = chest.getBlock();
-            if (this.isPendingGravediggerChest(var6)) {
-               if (ThreadLocalRandom.current().nextDouble() < 0.45) {
-                  this.clearPendingGravediggerFlag(var6);
-                  player.playSound(var6.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.7F, 1.4F);
-                  player.sendMessage(Component.text("Повезло! Сундук Могильщика успешно открыт!", NamedTextColor.GREEN));
-               } else {
-                  event.setCancelled(true);
-                  this.explodeGravediggerChest(var6, player);
-               }
+         // A gravedigger chest may have been merged into a double chest by placing a chest next to it:
+         // then the holder is a DoubleChest, and both halves must be checked.
+         for (Block var6 : this.pendingGravediggerBlocks(event.getInventory().getHolder())) {
+            if (ThreadLocalRandom.current().nextDouble() < 0.45) {
+               this.clearPendingGravediggerFlag(var6);
+               player.playSound(var6.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.7F, 1.4F);
+               player.sendMessage(Component.text("Повезло! Сундук Могильщика успешно открыт!", NamedTextColor.GREEN));
+            } else {
+               event.setCancelled(true);
+               this.explodeGravediggerChest(var6, player);
+               return;
             }
          }
       }
@@ -1223,11 +1246,8 @@ public final class FUCKenchantsFOKEND extends JavaPlugin implements Listener, Co
       ignoreCancelled = true
    )
    public void onGravediggerChestHopper(InventoryMoveItemEvent event) {
-      InventoryHolder var3 = event.getSource().getHolder();
-      if (var3 instanceof Chest chest) {
-         if (this.isPendingGravediggerChest(chest.getBlock())) {
-            event.setCancelled(true);
-         }
+      if (!this.pendingGravediggerBlocks(event.getSource().getHolder()).isEmpty()) {
+         event.setCancelled(true);
       }
 
    }
@@ -1681,7 +1701,6 @@ public final class FUCKenchantsFOKEND extends JavaPlugin implements Listener, Co
 
             if (instances.isEmpty()) {
                this.clearResilienceDamageDirect(id);
-      this.gravityLeapFallImmunity.remove(id);
             }
 
             if (tickDamage > 1.0E-4 && player.isOnline() && !player.isDead()) {
@@ -1697,11 +1716,9 @@ public final class FUCKenchantsFOKEND extends JavaPlugin implements Listener, Co
             }
          } else {
             this.clearResilienceDamageDirect(id);
-      this.gravityLeapFallImmunity.remove(id);
          }
       } else {
          this.clearResilienceDamageDirect(id);
-      this.gravityLeapFallImmunity.remove(id);
       }
 
    }
@@ -1711,7 +1728,6 @@ public final class FUCKenchantsFOKEND extends JavaPlugin implements Listener, Co
          UUID id = player.getUniqueId();
          boolean hadDamage = this.playerDelayedDamages.containsKey(id) && !((List)this.playerDelayedDamages.get(id)).isEmpty();
          this.clearResilienceDamageDirect(id);
-      this.gravityLeapFallImmunity.remove(id);
          if (hadDamage && sendFeedback && player.isOnline()) {
             player.sendMessage(Component.text("✦ Стойкость: отложенный урон сброшен золотым яблоком!", NamedTextColor.GREEN));
             player.playSound(player.getLocation(), Sound.ITEM_ARMOR_EQUIP_GOLD, 1.0F, 1.4F);
@@ -2534,6 +2550,11 @@ public final class FUCKenchantsFOKEND extends JavaPlugin implements Listener, Co
 
    private void onCustomEnchantsTick() {
       long now = System.currentTimeMillis();
+      if (++this.customTickCounter % 600 == 0) {
+         this.gravityLeapCooldowns.values().removeIf((last) -> now - last >= 10000L);
+         this.gravityLeapFallImmunity.values().removeIf((until) -> now >= until);
+         this.duelistCombatUntil.values().removeIf((until) -> now >= until);
+      }
 
       for(Player player : Bukkit.getOnlinePlayers()) {
          if (player.isValid() && !player.isDead() && !this.isAshActive(player)) {
