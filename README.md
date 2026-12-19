@@ -1,30 +1,72 @@
-# Fokend Custom Enchants
+**Русский** | [English](docs/README.en.md) | [Қазақша](docs/README.kk.md) | [Español](docs/README.es.md)
 
-Paper plugin with eight custom enchants:
+# FokendCustomEnchants
 
-- **Drill** — breaks a 3×3 area with the server's regular protection, drops, experience, and durability handling. Conflicts with **Gravedigger**.
-- **Pull** — pulls hit targets toward the player.
-- **Jackal** — a full set reduces heavy damage and wears down the armor.
-- **Ash** — once every 10 minutes, lethal damage leaves the wearer frozen in ash for 10 seconds. Another player can revive them by right-clicking with a golden apple or enchanted golden apple.
-- **Gravedigger** — single-level shovel enchant with a 0.5% chance to uncover a chest below Y=40 containing Desert Pyramid loot plus extra valuable items. Opening the chest has a 45% chance to succeed and a 55% chance to explode. Conflicts with **Drill**.
-- **Shadow Deal** — shoot yourself with the enchanted bow to avoid arrow damage and steal one random beneficial potion effect from each enemy within 10 blocks. Cooldown: 40 seconds.
-- **Adaptation (Адаптация)** — chestplate enchant (max lvl 2). Lvl 1: requires 12 hits of a damage cause to gain 15s immunity to it. Lvl 2: requires 8 hits to gain 30s immunity. After immunity is granted, 30s cooldown before hits can be accumulated again.
-- **Resilience (Стойкость)** — chestplate enchant (max lvl 2). Delays incoming damage (Lvl 1: 20%, Lvl 2: 35%), dealing it gradually over 3 seconds. Eating a golden apple resets the delayed damage.
+![Paper 1.21.11](https://img.shields.io/badge/Paper-1.21.11-blue)
+![Java 21](https://img.shields.io/badge/Java-21-orange)
+![License: MIT](https://img.shields.io/badge/License-MIT-green)
 
-## Requirements
+Плагин кастомных зачарований для **Paper 1.21.11** (Java 21), регистрирующий **13 новых чар** нативно через Paper Registry Bootstrap (`RegistryEvents.ENCHANTMENT`) — с полной поддержкой стола зачарований, торговли с жителями, лута, наковальни и точила.
 
-- Minecraft/Paper 1.21.11
-- Java 21
+---
 
-## Install
+## Список зачарований
 
-Copy the latest JAR from `releases/` into the server's `plugins` folder and restart the server.
+| Чар | ID | Макс. ур. | Предметы | Редкость | Механика |
+|---|---|---|---|---|---|
+| **Бур** | `drill` | I | Кирки, лопаты | Обычный | Ломает область 3×3 с учётом защит сервера, дропа, опыта и прочности. Конфликтует с **Могильщиком**. |
+| **Притяжение** | `pull` | II | Мечи, топоры, трезубец | Обычный | Притягивает поражённую цель к атакующему. |
+| **Шакал** | `jackal` | V | Броня | Обычный | Полный комплект снижает тяжёлый входящий урон за счёт износа брони. |
+| **Пепел** | `ash` | I | Нагрудник | Обычный | Раз в 10 минут при летальном уроне замораживает владельца в пепле на 10с; другой игрок может оживить его золотым или зачарованным яблоком (ПКМ). |
+| **Могильщик** | `gravedigger` | I | Лопаты | Сокровище | Шанс 0.5% выкопать сундук ниже `Y=40` с лутом пирамиды и ценностями: 45% открыть успешно, 55% — взрыв. Конфликтует с **Буром**. |
+| **Теневая Сделка** | `shadow_deal` | I | Лук | Обычный | Выстрел в себя не наносит урона и крадёт по 1 случайному положительному эффекту у врагов в радиусе 10 блоков (кд 40с). |
+| **Адаптация** | `adaptation` | II | Нагрудник | Сокровище | Ур. I: после 12 ударов одного типа урона даёт 15с иммунитета к нему. Ур. II: 8 ударов → 30с иммунитета (кд накопления 30с). |
+| **Стойкость** | `resilience` | II | Нагрудник | Обычный | Откладывает часть входящего урона (I: 20%, II: 35%) и наносит его постепенно за 3с. Золотое яблоко сбрасывает отложенный урон. |
+| **Охотник за головами** | `headhunter` | III | Лук | Обычный | Регистрируемое зачарование для лука (до III уровня). |
+| **Дуэлянт** | `duelist` | II | Мечи | Обычный | В бою 1 на 1 (радиус 10 блоков) ускоряет скорость атаки (I: +5%, II: +10%). |
+| **Устойчивость** | `bracing` | II | Поножи | Обычный | Снижает или полностью отменяет отбрасывание (I: −50%, в приседе или на ур. II — полный иммунитет к отбросу). |
+| **Гравитационный прыжок** | `gravity_leap` | I | Ботинки | Сокровище | Мощный рывок-прыжок вперёд (кд 10с) с защитой от урона падением на 5с. |
+| **Сканер Эффектов** | `effect_scanner` | I | Шлем | Обычный | Показывает активные эффекты зелий существ в радиусе 10 блоков над их головой (видно только владельцу шлема). |
 
-## Commands
+> **Сокровища (`TREASURE`):** `gravedigger`, `adaptation` и `gravity_leap` не выпадают в столе зачарований, у жителей и в обычном случайном луте.
 
-- `/ce help` — command help
-- `/ce list` — list enchants
-- `/ce enchant <drill|pull|jackal|ash|gravedigger|shadow_deal|adaptation|resilience> [level]` — apply an enchant to the held item
-- `/ce book <drill|pull|jackal|ash|gravedigger|shadow_deal|adaptation|resilience> [level]` — give an enchanted book
+---
 
-`/ce enchant` and `/ce book` require `customenchants.admin` or operator status.
+## Требования и установка
+
+- **Платформа:** Paper `1.21.11` (`api-version: 1.21`)
+- **Java:** 21
+- **Готовая сборка:** [`releases/FokendCustomEnchants-1.2.1.jar`](releases/FokendCustomEnchants-1.2.1.jar)
+
+1. Скопируйте `.jar` из `releases/` в папку `plugins/`.
+2. Перезапустите сервер (для bootstrap-регистрации зачарований нужен полноценный рестарт, не `/reload`).
+
+---
+
+## Команды и права
+
+Псевдонимы: `/customenchants`, `/customenchant`.
+
+| Команда | Права | Описание |
+|---|---|---|
+| `/ce help` | — | Справка по командам |
+| `/ce list` | — | Список доступных зачарований |
+| `/ce enchant <id> [уровень]` | `customenchants.admin` | Наложить зачарование на предмет в руке |
+| `/ce book <id> [уровень]` | `customenchants.admin` | Выдать зачарованную книгу |
+
+---
+
+## Сборка из исходников
+
+```bash
+./gradlew build
+```
+
+Готовый `.jar` появится в `build/libs/`.
+
+---
+
+## Лицензия и автор
+
+Распространяется под лицензией [MIT](LICENSE).  
+Автор: **Fokend**.
