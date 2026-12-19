@@ -1,7 +1,7 @@
-name: fUCKenchantsFOKEND
+name: FokendCustomEnchants
 version: '${version}'
-main: me.fokend.fUCKenchantsFOKEND.FUCKenchantsFOKEND
-bootstrapper: me.fokend.fUCKenchantsFOKEND.FokendEnchantsBootstrap
+main: me.fokend.customenchants.FokendCustomEnchants
+bootstrapper: me.fokend.customenchants.CustomEnchantsBootstrap
 api-version: '1.21'
 permissions:
   customenchants.admin:
