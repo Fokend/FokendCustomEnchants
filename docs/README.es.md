@@ -4,7 +4,7 @@
 
 ![Paper 1.21.11](https://img.shields.io/badge/Paper-1.21.11-blue)
 ![Java 21](https://img.shields.io/badge/Java-21-orange)
-![License: MIT](https://img.shields.io/badge/License-MIT-green)
+![All Rights Reserved](https://img.shields.io/badge/License-All%20Rights%20Reserved-red)
 
 Plugin de encantamientos personalizados para **Paper 1.21.11** (Java 21) que registra **13 nuevos encantamientos** de forma nativa mediante Paper Registry Bootstrap (`RegistryEvents.ENCHANTMENT`), totalmente compatibles con la mesa de encantamientos, aldeanos, botín, yunque y afiladora.
 
@@ -68,5 +68,6 @@ El `.jar` compilado se genera en `build/libs/`.
 
 ## Licencia y autor
 
-Distribuido bajo la licencia [MIT](../LICENSE).  
+© 2026 **Fokend**. [Todos los derechos reservados](../LICENSE).  
+El uso, la copia, la modificación y la distribución requieren permiso escrito del autor. La distribución con otro nombre dará lugar a acciones legales.  
 Autor: **Fokend**.

@@ -4,7 +4,7 @@
 
 ![Paper 1.21.11](https://img.shields.io/badge/Paper-1.21.11-blue)
 ![Java 21](https://img.shields.io/badge/Java-21-orange)
-![License: MIT](https://img.shields.io/badge/License-MIT-green)
+![All Rights Reserved](https://img.shields.io/badge/License-All%20Rights%20Reserved-red)
 
 Плагин кастомных зачарований для **Paper 1.21.11** (Java 21), регистрирующий **13 новых чар** нативно через Paper Registry Bootstrap (`RegistryEvents.ENCHANTMENT`) — с полной поддержкой стола зачарований, торговли с жителями, лута, наковальни и точила.
 
@@ -68,5 +68,6 @@
 
 ## Лицензия и автор
 
-Распространяется под лицензией [MIT](LICENSE).  
+© 2026 **Fokend**. [Все права защищены](LICENSE).  
+Использовать, копировать, изменять и распространять плагин можно только с письменного разрешения автора. Распространение под другим именем карается судебным иском.  
 Автор: **Fokend**.
