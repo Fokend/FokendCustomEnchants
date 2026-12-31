@@ -36,9 +36,9 @@ Plugin de encantamientos personalizados para **Paper 1.21.11** (Java 21) que reg
 
 - **Plataforma:** Paper `1.21.11` (`api-version: 1.21`)
 - **Java:** 21
-- **Versión compilada:** [`releases/FokendCustomEnchants-1.2.1.jar`](../releases/FokendCustomEnchants-1.2.1.jar)
+- **Versión compilada:** [GitHub Releases](https://github.com/Fokend/FokendCustomEnchants/releases/latest)
 
-1. Copia el archivo `.jar` desde `releases/` a la carpeta `plugins/`.
+1. Copia el archivo `.jar` desde [Releases](https://github.com/Fokend/FokendCustomEnchants/releases/latest) a la carpeta `plugins/`.
 2. Realiza un reinicio completo del servidor (necesario para el registro bootstrap).
 
 ---

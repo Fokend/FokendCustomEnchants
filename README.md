@@ -36,9 +36,9 @@
 
 - **Платформа:** Paper `1.21.11` (`api-version: 1.21`)
 - **Java:** 21
-- **Готовая сборка:** [`releases/FokendCustomEnchants-1.2.1.jar`](releases/FokendCustomEnchants-1.2.1.jar)
+- **Готовая сборка:** [GitHub Releases](https://github.com/Fokend/FokendCustomEnchants/releases/latest)
 
-1. Скопируйте `.jar` из `releases/` в папку `plugins/`.
+1. Скопируйте `.jar` из [Releases](https://github.com/Fokend/FokendCustomEnchants/releases/latest) в папку `plugins/`.
 2. Перезапустите сервер (для bootstrap-регистрации зачарований нужен полноценный рестарт, не `/reload`).
 
 ---

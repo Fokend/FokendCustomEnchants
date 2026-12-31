@@ -36,9 +36,9 @@
 
 - **Платформа:** Paper `1.21.11` (`api-version: 1.21`)
 - **Java:** 21
-- **Дайын жинақ:** [`releases/FokendCustomEnchants-1.2.1.jar`](../releases/FokendCustomEnchants-1.2.1.jar)
+- **Дайын жинақ:** [GitHub Releases](https://github.com/Fokend/FokendCustomEnchants/releases/latest)
 
-1. `releases/` қалтасынан `.jar` файлын `plugins/` қалтасына көшіріңіз.
+1. [Releases](https://github.com/Fokend/FokendCustomEnchants/releases/latest) қалтасынан `.jar` файлын `plugins/` қалтасына көшіріңіз.
 2. Серверді толық қайта іске қосыңыз (`/reload` емес, bootstrap тіркелуі үшін толық рестарт қажет).
 
 ---

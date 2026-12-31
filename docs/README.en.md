@@ -36,9 +36,9 @@ A custom enchantments plugin for **Paper 1.21.11** (Java 21) registering **13 en
 
 - **Platform:** Paper `1.21.11` (`api-version: 1.21`)
 - **Java:** 21
-- **Release JAR:** [`releases/FokendCustomEnchants-1.2.1.jar`](../releases/FokendCustomEnchants-1.2.1.jar)
+- **Release JAR:** [GitHub Releases](https://github.com/Fokend/FokendCustomEnchants/releases/latest)
 
-1. Copy the JAR from `releases/` into your server's `plugins/` folder.
+1. Copy the JAR from [Releases](https://github.com/Fokend/FokendCustomEnchants/releases/latest) into your server's `plugins/` folder.
 2. Perform a full server restart (required for bootstrap registry registration).
 
 ---
