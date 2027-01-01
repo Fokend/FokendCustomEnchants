@@ -9,9 +9,8 @@ import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 
-/** Localized Russian display labels and colors for damage causes and potion effects. */
+// переводит эффекты на человеческий. печатал руками, пожалейте
 final class EffectFormatting {
-
     private EffectFormatting() {
     }
 

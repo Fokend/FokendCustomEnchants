@@ -19,7 +19,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 
-/** Definition, applicability, and registry/legacy-PDC helpers for every custom enchantment. */
+// список всех чар. 13 штук, число само так вышло
 public enum CustomEnchant {
     DRILL("Бур", 1),
     PULL("Притяжение", 2),
@@ -179,6 +179,7 @@ public enum CustomEnchant {
         return changed;
     }
 
+    // вычищаем старые надписи, которые я сам же и налепил
     private boolean removeLegacyLore(ItemMeta meta) {
         if (!meta.hasLore() || meta.lore() == null) {
             return false;
@@ -232,6 +233,7 @@ public enum CustomEnchant {
         return book;
     }
 
+    // римские цифры. в школе говорили не пригодится
     public static String romanOf(int level) {
         return switch (level) {
             case 1 -> "I";

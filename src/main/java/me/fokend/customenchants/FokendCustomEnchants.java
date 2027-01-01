@@ -98,6 +98,7 @@ import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
 
+// тут всё в одной куче. зато ctrl+f работает
 public final class FokendCustomEnchants extends JavaPlugin implements Listener {
     private static final long ASH_DURATION_MILLIS = 10_000L;
     private static final long ASH_COOLDOWN_MILLIS = 600_000L;
@@ -178,7 +179,6 @@ public final class FokendCustomEnchants extends JavaPlugin implements Listener {
     @Override
     public void onEnable() {
         instance = this;
-        // Preserve the original namespace for persisted PDC tags on existing players and chests.
         String ns = CustomEnchantsBootstrap.NAMESPACE;
         this.tridentPullKey = new NamespacedKey(ns, "trident_pull_lvl");
         this.shadowDealArrowKey = new NamespacedKey(ns, "shadow_deal_arrow");
@@ -284,8 +284,6 @@ public final class FokendCustomEnchants extends JavaPlugin implements Listener {
         clearScannerDisplaysForPlayer(id);
         clearPlayerTemporaryBuffs(event.getPlayer());
         this.duelistCombatUntil.remove(id);
-        // gravityLeapCooldowns is intentionally kept so relogging cannot reset the cooldown;
-        // expired entries are purged periodically in onCustomEnchantsTick.
     }
 
     @EventHandler
@@ -306,8 +304,6 @@ public final class FokendCustomEnchants extends JavaPlugin implements Listener {
         }
     }
 
-    // ---- Vanilla /enchant rewrite ----
-
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onPlayerCommandPreprocess(PlayerCommandPreprocessEvent event) {
         String rewritten = rewriteVanillaEnchantCommand(event.getMessage(), true);
@@ -324,6 +320,7 @@ public final class FokendCustomEnchants extends JavaPlugin implements Listener {
         }
     }
 
+    // подменяем /enchant на лету. костыль? костыль. работает? работает
     private String rewriteVanillaEnchantCommand(String raw, boolean hasLeadingSlash) {
         String trimmed = raw.trim();
         String body = hasLeadingSlash && trimmed.startsWith("/") ? trimmed.substring(1) : trimmed;
@@ -353,8 +350,7 @@ public final class FokendCustomEnchants extends JavaPlugin implements Listener {
         return (hasLeadingSlash ? "/" : "") + String.join(" ", parts);
     }
 
-    // ---- Ash ----
-
+    // если записали в тетрадь то пепел не поможет, прости
     private boolean isDeathNoteExecution(Player player) {
         if (player == null) {
             return false;
@@ -375,6 +371,7 @@ public final class FokendCustomEnchants extends JavaPlugin implements Listener {
         return player != null && player.getPersistentDataContainer().has(this.ashActiveKey, PersistentDataType.BYTE);
     }
 
+    // ты умер но не совсем. подожди друга с яблоком
     private void beginAsh(Player player, long expiresAt) {
         if (player == null || !player.isOnline() || player.isDead()) {
             return;
@@ -484,6 +481,7 @@ public final class FokendCustomEnchants extends JavaPlugin implements Listener {
         }
     }
 
+    // запасной план если основной план обосрался. хп ставить ОБЯЗАТЕЛЬНО, иначе бегает живой труп с 0 хп
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onAshDeathFallback(PlayerDeathEvent event) {
         Player player = event.getEntity();
@@ -509,7 +507,6 @@ public final class FokendCustomEnchants extends JavaPlugin implements Listener {
         if (cooldownUntil <= now) {
             player.getPersistentDataContainer().set(this.ashCooldownKey, PersistentDataType.LONG, now + ASH_COOLDOWN_MILLIS);
             event.setCancelled(true);
-            // A cancelled death keeps the player at 0 HP unless a revive health is set.
             event.setReviveHealth(1.0);
             Bukkit.getScheduler().runTask(this, () -> beginAsh(player, System.currentTimeMillis() + ASH_DURATION_MILLIS));
         }
@@ -619,6 +616,7 @@ public final class FokendCustomEnchants extends JavaPlugin implements Listener {
         }
     }
 
+    // кормим пепел яблоком. не спрашивай
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onAshRevive(PlayerInteractEntityEvent event) {
         Player reviver = event.getPlayer();
@@ -670,8 +668,6 @@ public final class FokendCustomEnchants extends JavaPlugin implements Listener {
         reviver.sendMessage(Component.text("Вы вернули игрока к жизни.", NamedTextColor.GREEN));
     }
 
-    // ---- Interaction, Gravedigger & Drill ----
-
     @EventHandler(priority = EventPriority.HIGH)
     public void onPlayerInteract(PlayerInteractEvent event) {
         Player player = event.getPlayer();
@@ -719,6 +715,7 @@ public final class FokendCustomEnchants extends JavaPlugin implements Listener {
         }
     }
 
+    // 0.5% на сундук. я копал 3 часа чтобы проверить
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onGravedigger(BlockBreakEvent event) {
         Block block = event.getBlock();
@@ -832,6 +829,7 @@ public final class FokendCustomEnchants extends JavaPlugin implements Listener {
                 && chest.getPersistentDataContainer().has(this.gravediggerChestKey, PersistentDataType.BYTE);
     }
 
+    // двойной сундук смотрим с ДВУХ сторон. обходили, знаем
     private List<Block> pendingGravediggerBlocks(InventoryHolder holder) {
         List<Block> out = new ArrayList<>(2);
         if (holder instanceof Chest chest) {
@@ -858,6 +856,7 @@ public final class FokendCustomEnchants extends JavaPlugin implements Listener {
         }
     }
 
+    // сюрприз
     private void explodeGravediggerChest(Block block, Player player) {
         this.pendingGravediggerChests.remove(blockKey(block));
         if (block.getState() instanceof Chest chest) {
@@ -881,7 +880,6 @@ public final class FokendCustomEnchants extends JavaPlugin implements Listener {
         if (!(event.getPlayer() instanceof Player player)) {
             return;
         }
-        // Check both halves in case a gravedigger chest was merged into a double chest.
         for (Block chestBlock : pendingGravediggerBlocks(event.getInventory().getHolder())) {
             if (ThreadLocalRandom.current().nextDouble() < 0.45) {
                 clearPendingGravediggerFlag(chestBlock);
@@ -929,8 +927,7 @@ public final class FokendCustomEnchants extends JavaPlugin implements Listener {
         event.blockList().removeIf(this::isPendingGravediggerChest);
     }
 
-    // ---- Shadow Deal ----
-
+    // стреляешь в себя и тебе хорошо. дома не повторять
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onShadowDealBow(EntityShootBowEvent event) {
         if (event.getEntity() instanceof Player shooter && isAshActive(shooter)) {
@@ -1026,8 +1023,6 @@ public final class FokendCustomEnchants extends JavaPlugin implements Listener {
         return entity instanceof Enemy;
     }
 
-    // ---- Drill ----
-
     private BlockFace resolveBreakFace(Player player) {
         RayTraceResult ray = player.rayTraceBlocks(6.0);
         if (ray != null && ray.getHitBlockFace() != null) {
@@ -1044,6 +1039,7 @@ public final class FokendCustomEnchants extends JavaPlugin implements Listener {
         return pitch < -45.0F ? BlockFace.DOWN : player.getFacing().getOppositeFace();
     }
 
+    // бур 3 на 3. половина кода это чтобы приват не сломать
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onBlockBreak(BlockBreakEvent event) {
         Block origin = event.getBlock();
@@ -1110,8 +1106,6 @@ public final class FokendCustomEnchants extends JavaPlugin implements Listener {
         }
     }
 
-    // ---- Pull ----
-
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onTridentLaunch(ProjectileLaunchEvent event) {
         if (!(event.getEntity() instanceof Trident trident)) {
@@ -1163,6 +1157,7 @@ public final class FokendCustomEnchants extends JavaPlugin implements Listener {
         }
     }
 
+    // иди сюда
     private void pullEntity(LivingEntity victim, Player attacker, int level) {
         Bukkit.getScheduler().runTaskLater(this, () -> {
             if (!victim.isValid() || !attacker.isOnline() || !victim.getWorld().equals(attacker.getWorld())) {
@@ -1178,8 +1173,6 @@ public final class FokendCustomEnchants extends JavaPlugin implements Listener {
             victim.setVelocity(vel);
         }, 1L);
     }
-
-    // ---- Adaptation & Resilience ----
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onChestplateCustomEnchantsDamage(EntityDamageEvent event) {
@@ -1297,6 +1290,7 @@ public final class FokendCustomEnchants extends JavaPlugin implements Listener {
         }
     }
 
+    // урон в рассрочку, без процентов
     private void processResilienceTick(UUID id) {
         Player player = Bukkit.getPlayer(id);
         if (player == null || !player.isOnline() || player.isDead()) {
@@ -1356,8 +1350,7 @@ public final class FokendCustomEnchants extends JavaPlugin implements Listener {
         this.playerDelayedDamages.remove(id);
     }
 
-    // ---- Jackal ----
-
+    // броня страдает вместо тебя. спасибо ей
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onJackalDamage(EntityDamageEvent event) {
         if (!(event.getEntity() instanceof Player defender)
@@ -1445,8 +1438,6 @@ public final class FokendCustomEnchants extends JavaPlugin implements Listener {
         player.getInventory().setArmorContents(armor);
     }
 
-    // ---- Gravity Leap, Bracing, Duelist & Effect Scanner ----
-
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onGravityLeapJump(PlayerJumpEvent event) {
         Player player = event.getPlayer();
@@ -1469,6 +1460,7 @@ public final class FokendCustomEnchants extends JavaPlugin implements Listener {
         }
     }
 
+    // прыг
     private void tryGravityLeap(Player player) {
         long now = System.currentTimeMillis();
         Long last = this.gravityLeapCooldowns.get(player.getUniqueId());
@@ -1576,6 +1568,7 @@ public final class FokendCustomEnchants extends JavaPlugin implements Listener {
         }
     }
 
+    // проверяем что вас реально двое, а не двое и друг в кустах
     private static boolean isPlayerInDuelArea(Player player) {
         Location loc = player.getLocation();
         int count = 0;
@@ -1641,6 +1634,7 @@ public final class FokendCustomEnchants extends JavaPlugin implements Listener {
         }
     }
 
+    // снимаем всё лишнее при выходе, а то кто то убегал с бафами навсегда
     private void clearPlayerTemporaryBuffs(Player player) {
         removeDuelistSpeedModifier(player);
         removeBracingModifiers(player);
