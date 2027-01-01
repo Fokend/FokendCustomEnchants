@@ -28,7 +28,7 @@ import org.bukkit.inventory.meta.Repairable;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 
-/** Handles enchanting table rolls, anvil combinations, grindstone stripping, and legacy PDC migration. */
+// снова наковальня. за что
 final class AnvilGrindstoneListener implements Listener {
     private final FokendCustomEnchants plugin;
 
@@ -375,6 +375,7 @@ final class AnvilGrindstoneListener implements Listener {
         return false;
     }
 
+    // сравниваем две вещи. да, пришлось писать самому, да, больно
     private static boolean sameMaterialsAndEnchantments(ItemStack a, ItemStack b) {
         if (a.getType() != b.getType()) {
             return false;
@@ -420,6 +421,7 @@ final class AnvilGrindstoneListener implements Listener {
         return false;
     }
 
+    // а нет ли тут чар из каменного века. есть конечно
     private static boolean hasAnyLegacyCustomEnchant(ItemStack item) {
         if (item == null || item.getType().isAir() || !item.hasItemMeta()) {
             return false;

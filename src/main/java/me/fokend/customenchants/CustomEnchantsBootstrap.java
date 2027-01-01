@@ -23,10 +23,10 @@ import org.bukkit.inventory.EquipmentSlotGroup;
 import org.bukkit.inventory.ItemType;
 import org.jetbrains.annotations.NotNull;
 
-/** Registers all 13 custom enchantments and their tags natively in Paper's enchantment registry. */
+// запускается до сервера. понял не сразу, раза с десятого
 @SuppressWarnings("UnstableApiUsage")
 public final class CustomEnchantsBootstrap implements PluginBootstrap {
-    /** Preserved registry namespace so existing enchanted items and books remain valid across updates. */
+    // да, оно так называется. НЕ МЕНЯТЬ, у всех слетят чары. это навсегда, как тату по пьяни
     public static final String NAMESPACE = "fuckenchantsfokend";
 
     public static final TypedKey<Enchantment> DRILL_KEY = enchantKey("drill");
@@ -199,7 +199,6 @@ public final class CustomEnchantsBootstrap implements PluginBootstrap {
                     SHADOW_DEAL_KEY, ADAPTATION_KEY, RESILIENCE_KEY, HEADHUNTER_KEY,
                     DUELIST_KEY, BRACING_KEY, GRAVITY_LEAP_KEY, EFFECT_SCANNER_KEY);
 
-            // High-tier enchants are excluded from enchanting tables, villager trades, and standard random loot.
             List<TypedKey<Enchantment>> highTier = List.of(ADAPTATION_KEY, GRAVEDIGGER_KEY, GRAVITY_LEAP_KEY);
             List<TypedKey<Enchantment>> standardCustom = allCustom.stream()
                     .filter(k -> !highTier.contains(k))

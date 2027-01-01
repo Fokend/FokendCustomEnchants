@@ -20,9 +20,8 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
 
-/** Handles `/ce` (`help`, `list`, `enchant`, `book`) for both Brigadier and Bukkit command dispatch. */
+// /ce. половина кода чтобы люди правильно написали id
 final class CustomEnchantsCommand implements BasicCommand, CommandExecutor, TabCompleter {
-
     private static final List<String> ALL_ENCHANT_IDS = Arrays.stream(CustomEnchant.values())
             .map(e -> e.name().toLowerCase(Locale.ROOT))
             .toList();
@@ -166,6 +165,7 @@ final class CustomEnchantsCommand implements BasicCommand, CommandExecutor, TabC
         return sender.hasPermission("customenchants.admin") || sender.isOp();
     }
 
+    // ввёл уровень 999999? красавчик. нет
     private static int parseLevel(String[] args, int maxLevel) {
         int level = 1;
         if (args.length >= 3) {
